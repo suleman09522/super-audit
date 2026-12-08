@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Super Audit</title>
+<style>
+body{font:14px system-ui,sans-serif;margin:1.5rem}
+form{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid #ccc;padding:.35rem .5rem;text-align:left;vertical-align:top}
+pre{margin:0;white-space:pre-wrap;word-break:break-all;max-width:28rem}
+</style>
+</head>
+<body>
+<h1>Super Audit</h1>
+<form id="f">
+  <select name="table"><option value="">All tables</option></select>
+  <select name="action"><option value="">All actions</option><option>insert</option><option>update</option><option>delete</option></select>
+  <input name="user_id" type="number" min="0" placeholder="User ID">
+  <label>From <input name="from" type="date"></label>
+  <label>To <input name="to" type="date"></label>
+  <input id="token" type="password" placeholder="Token (token mode)" autocomplete="off">
+  <button>Apply</button>
+</form>
+<p id="msg"></p>
+<table>
+  <thead><tr><th>ID</th><th>Time (UTC)</th><th>Table</th><th>Record</th><th>Action</th><th>User</th><th>URL</th><th>Old</th><th>New</th><th>Payload</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<p><button id="prev">Previous</button> <button id="next">Next</button></p>
+<script>
+const $ = id => document.getElementById(id);
+const base = location.pathname.replace(/\/(dashboard\.html)?$/, '').replace(/\/vendor\/super-audit$/, '/_audit');
+let page = 1;
+async function api(path) {
+  const token = $('token').value;
+  const res = await fetch(base + '/api/' + path, {headers: token ? {Authorization: 'Bearer ' + token} : {}});
+  if (!res.ok) throw new Error('Request failed: ' + res.status);
+  return res.json();
+}
+async function loadTables() {
+  const select = $('f').elements.table;
+  if (select.options.length > 1) return;
+  for (const t of await api('tables')) select.add(new Option(t.table_name, t.table_name));
+}
+async function load() {
+  try {
+    await loadTables();
+    const q = new URLSearchParams({page, per_page: 50});
+    for (const [k, v] of new FormData($('f'))) if (v) q.set(k, v);
+    const {data, meta} = await api('logs?' + q);
+    $('rows').replaceChildren(...data.map(r => {
+      const tr = document.createElement('tr');
+      for (const v of [r.id, r.created_at, r.table_name, r.record_id, r.action, r.user_id, r.url, r.old_data, r.new_data, r.payload]) {
+        const cell = tr.insertCell();
+        const el = cell.appendChild(document.createElement('pre'));
+        el.textContent = v === null ? '' : typeof v === 'object' ? JSON.stringify(v, null, 1) : v;
+      }
+      return tr;
+    }));
+    $('msg').textContent = meta.total + ' rows, page ' + meta.page;
+    $('prev').disabled = page <= 1;
+    $('next').disabled = page * meta.per_page >= meta.total;
+  } catch (e) {
+    $('rows').replaceChildren();
+    $('msg').textContent = e.message;
+  }
+}
+$('f').onsubmit = e => { e.preventDefault(); page = 1; load(); };
+$('prev').onclick = () => { page--; load(); };
+$('next').onclick = () => { page++; load(); };
+load();
+</script>
+</body>
+</html>
