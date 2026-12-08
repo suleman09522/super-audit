@@ -124,6 +124,10 @@ func (a *Auditor) Logs(ctx context.Context, f Filter) ([]LogEntry, int64, error)
 		redact(e.OldData, hidden[e.Table], false)
 		redact(e.NewData, hidden[e.Table], false)
 		redact(e.Payload, hidden[e.Table], true)
+		if e.URL != nil {
+			masked := maskURL(*e.URL, func(k string) bool { return hidden[e.Table][k] })
+			e.URL = &masked
+		}
 		out = append(out, e)
 	}
 	return out, total, rows.Err()

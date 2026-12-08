@@ -40,16 +40,25 @@ go run . artisan audit:prune --days=90 [--table=orders] [--dry-run] [--batch-siz
 
 Options go before the table name. Schedule `audit:prune` with `facades.Schedule()`.
 
-## Recording who made a change
+## Recording user, URL and request data
 
-Triggers read MySQL session variables, which belong to one connection. Nothing sets them automatically: make audited writes through `WithSession`, or `user_id`, `url` and `payload` stay null.
+Two changes in the app, then writes record them:
 
 ```go
-err := a.WithSession(ctx, audit.Session{UserID: &id, URL: url}, func(tx *sql.Tx) error {
-	_, err := tx.ExecContext(ctx, "UPDATE orders SET status = ? WHERE id = ?", "shipped", 1)
-	return err
-})
+// config/database.go, on the mysql connection
+"via": func() (driver.Driver, error) { return auditgoravel.Driver(mysqlfacades.Mysql("mysql")) },
+
+// routes, after your auth middleware; return nil for guests
+facades.Route().Middleware(auditgoravel.Middleware(userID))
 ```
+
+Write with the request context, otherwise the fields are null:
+
+```go
+facades.Orm().WithContext(ctx.Request().Origin().Context()).Query().Exec(...)
+```
+
+Without Goravel, use `sql.OpenDB(audit.Connector(mysqlConnector))`, `audit.Middleware`, and the `...Context` methods. `password`, `password_confirmation`, `secret` and `_token` are masked in the payload and URL.
 
 ## Viewer
 
