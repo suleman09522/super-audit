@@ -37,9 +37,8 @@ pub struct Session {
 }
 
 impl Session {
-    /// Sets the variables the triggers read. Use the same connection for the writes.
-    pub async fn apply(&self, conn: &mut MySqlConnection) -> Result<()> {
-        let payload = self.payload.as_ref().filter(|p| !p.is_empty()).map(|p| {
+    pub(crate) fn masked_payload(&self) -> Option<String> {
+        self.payload.as_ref().filter(|p| !p.is_empty()).map(|p| {
             let mut p = p.clone();
             for (k, v) in p.iter_mut() {
                 if ["password", "password_confirmation", "secret", "_token"].contains(&k.to_lowercase().as_str()) {
@@ -47,7 +46,12 @@ impl Session {
                 }
             }
             Value::Object(p).to_string()
-        });
+        })
+    }
+
+    /// Sets the variables the triggers read. Use the same connection for the writes.
+    pub async fn apply(&self, conn: &mut MySqlConnection) -> Result<()> {
+        let payload = self.masked_payload();
         sqlx::query("SET @current_user_id = ?").bind(self.user_id).execute(&mut *conn).await?;
         sqlx::query("SET @current_url = ?").bind(&self.url).execute(&mut *conn).await?;
         sqlx::query("SET @current_request_payload = ?").bind(payload).execute(&mut *conn).await?;

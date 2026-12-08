@@ -49,9 +49,20 @@ cargo loco task audit_prune days:90 [table:orders] [dry_run:true] [batch_size:50
 
 `drop_triggers` and `rebuild_triggers` do not ask for confirmation. Schedule `audit_prune` with cron or Loco's scheduler.
 
-## Recording who made a change
+## Recording user, URL and request data
 
-Triggers read MySQL session variables, which belong to one connection. Nothing sets them automatically: call `Session::apply` on the connection that does the writes (or use `Auditor::execute_as`), or `user_id`, `url` and `payload` stay null. After `apply`, do not return that connection to the pool with the values still set.
+Build the app's pool with `pool_options`, and add the middleware after your auth:
+
+```rust
+let pool = super_audit::pool_options(MySqlPoolOptions::new()).connect(&url).await?;
+
+router.layer(axum::middleware::from_fn(|request: Request, next: Next| async move {
+    let user = my_user_id(request.headers()); // None for guests
+    super_audit::capture_request(user, request, next).await
+}))
+```
+
+Writes on that pool during the request then record them. Tasks you spawn do not inherit them; wrap those in `super_audit::scope`. `password`, `password_confirmation`, `secret` and `_token` are masked in the payload and URL.
 
 ## Viewer
 

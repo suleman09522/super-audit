@@ -124,7 +124,7 @@ impl Auditor {
                 old_data: read(4, false)?,
                 new_data: read(5, false)?,
                 user_id: r.try_get(6)?,
-                url: r.try_get(7)?,
+                url: r.try_get::<Option<String>, _>(7)?.map(|u| crate::capture::mask_url(&u, |k| columns.iter().any(|c| c == k))),
                 payload: read(8, true)?,
                 created_at: r.try_get(9)?,
                 table_name,

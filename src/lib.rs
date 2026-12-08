@@ -4,9 +4,11 @@ use sqlx::{MySqlPool, Row};
 
 #[cfg(feature = "loco")]
 pub mod loco;
+mod capture;
 mod ops;
 mod viewer;
 
+pub use capture::{capture_request, pool_options, scope};
 pub use ops::{PruneOptions, Session, TableStatus};
 pub use viewer::{router, Filter, LogEntry, ViewerConfig};
 

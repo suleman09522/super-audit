@@ -21,7 +21,7 @@ fn text(ctx: &AppContext, key: &str) -> Option<String> {
 /// Builds the Auditor from `settings.audit`. The pool connects on first use.
 pub fn auditor(ctx: &AppContext) -> Result<Auditor> {
     let url = text(ctx, "database_url").ok_or_else(|| Error::string("settings.audit.database_url is missing"))?;
-    let pool = MySqlPoolOptions::new().connect_lazy(&url).map_err(|e| Error::string(&e.to_string()))?;
+    let pool = crate::pool_options(MySqlPoolOptions::new()).connect_lazy(&url).map_err(|e| Error::string(&e.to_string()))?;
     let mut config = Config::default();
     if let Some(database) = text(ctx, "database") {
         config.database = database;
